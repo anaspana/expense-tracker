@@ -1,0 +1,52 @@
+@baseUrl = http://localhost:5009
+
+### List categories (user 1)
+GET {{baseUrl}}/api/categories
+X-User-Id: 1
+
+### Create category (user 1)
+POST {{baseUrl}}/api/categories
+X-User-Id: 1
+Content-Type: application/json
+
+{
+  "name": "Food"
+}
+
+### Get category by id (user 1)
+GET {{baseUrl}}/api/categories/1
+X-User-Id: 1
+
+### Get the same category as user 2 (expect 404)
+GET {{baseUrl}}/api/categories/1
+X-User-Id: 2
+
+### Update category
+PUT {{baseUrl}}/api/categories/1
+X-User-Id: 1
+Content-Type: application/json
+
+{
+  "name": "Groceries"
+}
+
+### Delete category
+DELETE {{baseUrl}}/api/categories/1
+X-User-Id: 1
+
+### Duplicate name (expect 409)
+POST {{baseUrl}}/api/categories
+X-User-Id: 1
+Content-Type: application/json
+
+{ "name": "Food" }
+
+### Empty name (expect 400)
+POST {{baseUrl}}/api/categories
+X-User-Id: 1
+Content-Type: application/json
+
+{ "name": "" }
+
+### Missing user header (expect 401)
+GET {{baseUrl}}/api/categories

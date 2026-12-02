@@ -1,4 +1,4 @@
-# Expense Tracker API
+# Expense Tracker
 
 A REST API for tracking personal expenses and monthly budgets, built with **C# and ASP.NET Core** following **Clean Architecture** principles.
 
@@ -6,13 +6,18 @@ A REST API for tracking personal expenses and monthly budgets, built with **C# a
 
 ## Features
 
+Implemented:
+
+- CRUD for categories with strict per-user data ownership (other users' data is reported as `404`)
+- Consistent error format (RFC 7807 `ProblemDetails`) via a global exception handler
+- Input validation with proper `400` responses
+
 Planned:
 
+- CRUD for expenses
 - User registration and login with JWT authentication (access and refresh tokens)
-- CRUD for categories and expenses, with strict per-user data ownership
 - Filtering by date range and category, with pagination
 - Monthly report with totals per category (aggregation done in SQL)
-- Input validation and a consistent error format (RFC 7807 `ProblemDetails`)
 - Monthly budget limits per category
 
 ## Tech Stack
@@ -20,12 +25,12 @@ Planned:
 | Area | Technology |
 |---|---|
 | Language / Framework | C#, ASP.NET Core Web API (.NET 10 LTS) |
-| Data access | Entity Framework Core (code-first migrations) |
-| Database | PostgreSQL |
-| Authentication | JWT |
-| Testing | xUnit, Testcontainers |
-| API docs | Swagger / OpenAPI |
-| DevOps | Docker, Docker Compose, GitHub Actions, Azure App Service |
+| Data access | Entity Framework Core 10 (code-first migrations) |
+| Database | PostgreSQL 17 (Docker) |
+| Authentication | JWT (planned) |
+| Testing | xUnit, Testcontainers (planned) |
+| API docs | Swagger / OpenAPI (planned) |
+| DevOps | Docker, Docker Compose, GitHub Actions, Azure App Service (planned) |
 
 ## Architecture
 
@@ -41,10 +46,12 @@ Infrastructure ──► Application ──► Domain
 |---|---|
 | `ExpenseTracker.Domain` | Entities and business rules. References no other project. |
 | `ExpenseTracker.Application` | Use cases, services, DTOs and interfaces (e.g. repositories). |
-| `ExpenseTracker.Infrastructure` | EF Core `DbContext`, migrations, repository implementations, external services. |
+| `ExpenseTracker.Infrastructure` | EF Core `DbContext`, migrations, repository implementations. |
 | `ExpenseTracker.Api` | Controllers, middleware, DI composition root, configuration. |
 
 Keeping `Domain` free of framework dependencies makes business logic easy to unit test, and lets infrastructure details (such as the database) be swapped without touching it.
+
+A request flows through: `Controller` → `Service` → `Repository` → `DbContext` → PostgreSQL. Services throw domain exceptions (`NotFoundException`, `ConflictException`) and a global exception handler maps them to HTTP status codes.
 
 ## Getting Started
 
@@ -52,18 +59,45 @@ Keeping `Domain` free of framework dependencies makes business logic easy to uni
 
 - [.NET SDK 10](https://dotnet.microsoft.com/download)
 - [Git](https://git-scm.com/)
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (required from the database phase onwards)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 
-### Run locally
+### Setup
 
-```bash
-git clone https://github.com/anaspana/expense-tracker-api.git
-cd expense-tracker-api
-dotnet build
-dotnet run --project src/ExpenseTracker.Api
-```
+1. **Clone the repository**
 
-The API listens on `http://localhost:5009` (see `launchSettings.json`).
+   ```bash
+   git clone https://github.com/anaspana/expense-tracker.git
+   cd expense-tracker
+   ```
+
+2. **Configure and start the database.** Copy `.env.example` to `.env`, set a value for `POSTGRES_PASSWORD`, then:
+
+   ```bash
+   docker compose up -d
+   ```
+
+   PostgreSQL is exposed on port `5433` of your machine.
+
+3. **Store the connection string in user-secrets** (use the same password as in `.env`):
+
+   ```bash
+   dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5433;Database=expensetracker;Username=expense_user;Password=YOUR_PASSWORD" --project src/ExpenseTracker.Api
+   ```
+
+4. **Apply database migrations:**
+
+   ```bash
+   dotnet tool install --global dotnet-ef --version 10.0.0
+   dotnet ef database update --project src/ExpenseTracker.Infrastructure --startup-project src/ExpenseTracker.Api
+   ```
+
+5. **Run the API:**
+
+   ```bash
+   dotnet run --project src/ExpenseTracker.Api
+   ```
+
+   The API listens on `http://localhost:5009` (see `launchSettings.json`).
 
 ### Verify it works
 
@@ -71,21 +105,63 @@ The API listens on `http://localhost:5009` (see `launchSettings.json`).
 curl http://localhost:5009/api/health
 ```
 
-Expected response:
-
 ```json
 { "status": "ok", "time": "2026-11-27T13:00:57.2196742Z" }
+```
+
+### Temporary authentication
+
+JWT authentication is not implemented yet (Phase 4). Until then, the current user is taken from the `X-User-Id` request header, and users have to be inserted into the database manually. **This is for development only and is not secure.**
+
+```sql
+INSERT INTO "Users" ("Email", "PasswordHash", "CreatedAt")
+VALUES ('test1@example.com', 'temp', NOW());
+```
+
+## API
+
+Sample requests for the VS Code [REST Client](https://marketplace.visualstudio.com/items?itemName=humao.rest-client) extension are in the [`http/`](http) folder.
+
+### Categories
+
+| Method | Endpoint | Description | Success | Errors |
+|---|---|---|---|---|
+| GET | `/api/categories` | List the current user's categories | 200 | 401 |
+| GET | `/api/categories/{id}` | Get one category | 200 | 401, 404 |
+| POST | `/api/categories` | Create a category | 201 | 400, 401, 409 |
+| PUT | `/api/categories/{id}` | Rename a category | 204 | 400, 401, 404, 409 |
+| DELETE | `/api/categories/{id}` | Delete a category without expenses | 204 | 401, 404, 409 |
+
+Example:
+
+```bash
+curl -X POST http://localhost:5009/api/categories \
+  -H "Content-Type: application/json" \
+  -H "X-User-Id: 1" \
+  -d '{"name": "Food"}'
+```
+
+```json
+{ "id": 1, "name": "Food" }
+```
+
+Errors use the `ProblemDetails` format:
+
+```json
+{ "title": "Resource not found", "status": 404, "detail": "Category 1 was not found." }
 ```
 
 ## Project Structure
 
 ```
-ExpenseTracker/
+expense-tracker/
 ├── src/
 │   ├── ExpenseTracker.Domain/
 │   ├── ExpenseTracker.Application/
 │   ├── ExpenseTracker.Infrastructure/
 │   └── ExpenseTracker.Api/
+├── http/                    # sample HTTP requests
+├── docker-compose.yml
 ├── ExpenseTracker.sln
 └── README.md
 ```
@@ -94,10 +170,11 @@ ExpenseTracker/
 
 - [x] **Phase 1:** solution structure with Clean Architecture layers, health endpoint
 - [x] **Phase 2:** PostgreSQL via Docker Compose, EF Core model and migrations
-- [ ] **Phase 3:** CRUD for categories and expenses
+- [x] **Phase 3A:** CRUD for categories, global error handling
+- [ ] **Phase 3B:** CRUD for expenses
 - [ ] **Phase 4:** JWT authentication, refresh tokens and data ownership
 - [ ] **Phase 5:** filtering, pagination and monthly report
-- [ ] **Phase 6:** validation, global error handling, logging, Swagger
+- [ ] **Phase 6:** validation improvements, logging, Swagger
 - [ ] **Phase 7:** unit and integration tests
 - [ ] **Phase 8:** CI/CD with GitHub Actions and Docker image
 - [ ] **Phase 9:** deployment to Azure
