@@ -1,0 +1,67 @@
+@baseUrl = http://localhost:5009
+@categoryId = 2
+
+### Create expense (user 1)
+POST {{baseUrl}}/api/expenses
+X-User-Id: 1
+Content-Type: application/json
+
+{
+  "amount": 12.50,
+  "description": "Lunch",
+  "date": "2026-12-05",
+  "categoryId": {{categoryId}}
+}
+
+### List expenses (user 1)
+GET {{baseUrl}}/api/expenses
+X-User-Id: 1
+
+### Get expense by id (user 1)
+GET {{baseUrl}}/api/expenses/1
+X-User-Id: 1
+
+### Get expense as another user (expect 404)
+GET {{baseUrl}}/api/expenses/1
+X-User-Id: 2
+
+### Update expense
+PUT {{baseUrl}}/api/expenses/1
+X-User-Id: 1
+Content-Type: application/json
+
+{
+  "amount": 15.00,
+  "description": "Lunch with coffee",
+  "date": "2026-12-05",
+  "categoryId": {{categoryId}}
+}
+
+### Zero amount (expect 400)
+POST {{baseUrl}}/api/expenses
+X-User-Id: 1
+Content-Type: application/json
+
+{ "amount": 0, "description": "Bad", "date": "2026-12-05", "categoryId": {{categoryId}} }
+
+### Three decimals (expect 400)
+POST {{baseUrl}}/api/expenses
+X-User-Id: 1
+Content-Type: application/json
+
+{ "amount": 10.999, "description": "Bad", "date": "2026-12-05", "categoryId": {{categoryId}} }
+
+### Another user's category (expect 400)
+POST {{baseUrl}}/api/expenses
+X-User-Id: 2
+Content-Type: application/json
+
+{ "amount": 5, "description": "Not mine", "date": "2026-12-05", "categoryId": {{categoryId}} }
+
+### Delete category that has expenses (expect 409)
+DELETE {{baseUrl}}/api/categories/{{categoryId}}
+X-User-Id: 1
+
+### Delete expense
+DELETE {{baseUrl}}/api/expenses/1
+X-User-Id: 1
