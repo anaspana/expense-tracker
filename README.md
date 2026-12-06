@@ -8,13 +8,13 @@ A REST API for tracking personal expenses and monthly budgets, built with **C# a
 
 Implemented:
 
-- CRUD for categories with strict per-user data ownership (other users' data is reported as `404`)
+- CRUD for categories and expenses with strict per-user data ownership (other users' data is reported as `404`)
+- Expenses can only be assigned to the current user's own categories
 - Consistent error format (RFC 7807 `ProblemDetails`) via a global exception handler
 - Input validation with proper `400` responses
 
 Planned:
 
-- CRUD for expenses
 - User registration and login with JWT authentication (access and refresh tokens)
 - Filtering by date range and category, with pagination
 - Monthly report with totals per category (aggregation done in SQL)
@@ -51,7 +51,7 @@ Infrastructure ──► Application ──► Domain
 
 Keeping `Domain` free of framework dependencies makes business logic easy to unit test, and lets infrastructure details (such as the database) be swapped without touching it.
 
-A request flows through: `Controller` → `Service` → `Repository` → `DbContext` → PostgreSQL. Services throw domain exceptions (`NotFoundException`, `ConflictException`) and a global exception handler maps them to HTTP status codes.
+A request flows through: `Controller` → `Service` → `Repository` → `DbContext` → PostgreSQL. Services throw domain exceptions (`NotFoundException`, `ConflictException`, `BadRequestException`) and a global exception handler maps them to HTTP status codes.
 
 ## Getting Started
 
@@ -109,6 +109,8 @@ curl http://localhost:5009/api/health
 { "status": "ok", "time": "2026-11-27T13:00:57.2196742Z" }
 ```
 
+> On Windows PowerShell, `curl` is an alias for a different command. Use `curl.exe`, or the sample requests in the [`http/`](http) folder.
+
 ### Temporary authentication
 
 JWT authentication is not implemented yet (Phase 4). Until then, the current user is taken from the `X-User-Id` request header, and users have to be inserted into the database manually. **This is for development only and is not secure.**
@@ -132,7 +134,21 @@ Sample requests for the VS Code [REST Client](https://marketplace.visualstudio.c
 | PUT | `/api/categories/{id}` | Rename a category | 204 | 400, 401, 404, 409 |
 | DELETE | `/api/categories/{id}` | Delete a category without expenses | 204 | 401, 404, 409 |
 
-Example:
+### Expenses
+
+| Method | Endpoint | Description | Success | Errors |
+|---|---|---|---|---|
+| GET | `/api/expenses` | List the current user's expenses, newest first | 200 | 401 |
+| GET | `/api/expenses/{id}` | Get one expense | 200 | 401, 404 |
+| POST | `/api/expenses` | Create an expense | 201 | 400, 401 |
+| PUT | `/api/expenses/{id}` | Update an expense | 204 | 400, 401, 404 |
+| DELETE | `/api/expenses/{id}` | Delete an expense | 204 | 401, 404 |
+
+Rules: `amount` must be greater than 0 with at most 2 decimal places, `date` is required (`yyyy-MM-dd`), and `categoryId` must refer to one of the current user's categories (otherwise `400`).
+
+### Examples
+
+Create a category:
 
 ```bash
 curl -X POST http://localhost:5009/api/categories \
@@ -145,11 +161,41 @@ curl -X POST http://localhost:5009/api/categories \
 { "id": 1, "name": "Food" }
 ```
 
-Errors use the `ProblemDetails` format:
+Create an expense:
+
+```bash
+curl -X POST http://localhost:5009/api/expenses \
+  -H "Content-Type: application/json" \
+  -H "X-User-Id: 1" \
+  -d '{"amount": 12.50, "description": "Lunch", "date": "2026-12-05", "categoryId": 1}'
+```
+
+```json
+{
+  "id": 1,
+  "amount": 12.50,
+  "description": "Lunch",
+  "date": "2026-12-05",
+  "categoryId": 1,
+  "categoryName": "Food"
+}
+```
+
+### Error format
+
+Errors use the `ProblemDetails` format (RFC 7807):
 
 ```json
 { "title": "Resource not found", "status": 404, "detail": "Category 1 was not found." }
 ```
+
+| Status | Meaning |
+|---|---|
+| 400 | Invalid input or a reference to a resource that does not belong to the user |
+| 401 | Missing or invalid user identity |
+| 404 | Resource not found (or owned by another user) |
+| 409 | Conflict, e.g. duplicate category name or deleting a category that has expenses |
+| 500 | Unexpected error (details are logged, not returned) |
 
 ## Project Structure
 
@@ -171,7 +217,7 @@ expense-tracker/
 - [x] **Phase 1:** solution structure with Clean Architecture layers, health endpoint
 - [x] **Phase 2:** PostgreSQL via Docker Compose, EF Core model and migrations
 - [x] **Phase 3A:** CRUD for categories, global error handling
-- [ ] **Phase 3B:** CRUD for expenses
+- [x] **Phase 3B:** CRUD for expenses
 - [ ] **Phase 4:** JWT authentication, refresh tokens and data ownership
 - [ ] **Phase 5:** filtering, pagination and monthly report
 - [ ] **Phase 6:** validation improvements, logging, Swagger
