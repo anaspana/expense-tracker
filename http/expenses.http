@@ -1,9 +1,26 @@
 @baseUrl = http://localhost:5009
-@categoryId = 2
+@token1 = {{login1.response.body.accessToken}}
+@token2 = {{login2.response.body.accessToken}}
+# Id of a category owned by user 1 (create one in categories.http first)
+@categoryId = 1
 
-### Create expense (user 1)
+### Login user 1 (send this first)
+# @name login1
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "user1@example.com", "password": "Passw0rd!123" }
+
+### Login user 2 (send this second)
+# @name login2
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "user2@example.com", "password": "Passw0rd!123" }
+
+### Create expense (user 1, expect 201)
 POST {{baseUrl}}/api/expenses
-X-User-Id: 1
+Authorization: Bearer {{token1}}
 Content-Type: application/json
 
 {
@@ -13,21 +30,24 @@ Content-Type: application/json
   "categoryId": {{categoryId}}
 }
 
-### List expenses (user 1)
+### List expenses (user 1, newest first)
 GET {{baseUrl}}/api/expenses
-X-User-Id: 1
+Authorization: Bearer {{token1}}
 
 ### Get expense by id (user 1)
 GET {{baseUrl}}/api/expenses/1
-X-User-Id: 1
+Authorization: Bearer {{token1}}
 
 ### Get expense as another user (expect 404)
 GET {{baseUrl}}/api/expenses/1
-X-User-Id: 2
+Authorization: Bearer {{token2}}
 
-### Update expense
+### Missing token (expect 401)
+GET {{baseUrl}}/api/expenses
+
+### Update expense (expect 204)
 PUT {{baseUrl}}/api/expenses/1
-X-User-Id: 1
+Authorization: Bearer {{token1}}
 Content-Type: application/json
 
 {
@@ -39,29 +59,29 @@ Content-Type: application/json
 
 ### Zero amount (expect 400)
 POST {{baseUrl}}/api/expenses
-X-User-Id: 1
+Authorization: Bearer {{token1}}
 Content-Type: application/json
 
 { "amount": 0, "description": "Bad", "date": "2026-12-05", "categoryId": {{categoryId}} }
 
 ### Three decimals (expect 400)
 POST {{baseUrl}}/api/expenses
-X-User-Id: 1
+Authorization: Bearer {{token1}}
 Content-Type: application/json
 
 { "amount": 10.999, "description": "Bad", "date": "2026-12-05", "categoryId": {{categoryId}} }
 
 ### Another user's category (expect 400)
 POST {{baseUrl}}/api/expenses
-X-User-Id: 2
+Authorization: Bearer {{token2}}
 Content-Type: application/json
 
 { "amount": 5, "description": "Not mine", "date": "2026-12-05", "categoryId": {{categoryId}} }
 
-### Delete category that has expenses (expect 409)
+### Delete a category that has expenses (expect 409)
 DELETE {{baseUrl}}/api/categories/{{categoryId}}
-X-User-Id: 1
+Authorization: Bearer {{token1}}
 
-### Delete expense
+### Delete expense (expect 204)
 DELETE {{baseUrl}}/api/expenses/1
-X-User-Id: 1
+Authorization: Bearer {{token1}}

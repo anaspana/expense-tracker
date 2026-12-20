@@ -1,0 +1,52 @@
+@baseUrl = http://localhost:5009
+
+### Register user 1 (expect 201)
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "user1@example.com", "password": "Passw0rd!123" }
+
+### Register user 2 (expect 201)
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "user2@example.com", "password": "Passw0rd!123" }
+
+### Register duplicate, different casing (expect 409)
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "USER1@example.com", "password": "Passw0rd!123" }
+
+### Invalid email (expect 400)
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "not-an-email", "password": "Passw0rd!123" }
+
+### Password too short (expect 400)
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{ "email": "user3@example.com", "password": "short" }
+
+### Login (expect 200 with accessToken and expiresAt)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "user1@example.com", "password": "Passw0rd!123" }
+
+### Wrong password (expect 401)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "user1@example.com", "password": "wrong-password" }
+
+### Unknown email (expect 401, same message as wrong password)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "nobody@example.com", "password": "Passw0rd!123" }
+
+### Health is public (expect 200 without a token)
+GET {{baseUrl}}/api/health

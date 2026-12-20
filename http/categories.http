@@ -1,52 +1,78 @@
 @baseUrl = http://localhost:5009
+@token1 = {{login1.response.body.accessToken}}
+@token2 = {{login2.response.body.accessToken}}
+
+### Login user 1 (send this first)
+# @name login1
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "user1@example.com", "password": "Passw0rd!123" }
+
+### Login user 2 (send this second)
+# @name login2
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "user2@example.com", "password": "Passw0rd!123" }
 
 ### List categories (user 1)
 GET {{baseUrl}}/api/categories
-X-User-Id: 1
+Authorization: Bearer {{token1}}
 
-### Create category (user 1)
+### Create category (user 1, expect 201)
 POST {{baseUrl}}/api/categories
-X-User-Id: 1
+Authorization: Bearer {{token1}}
 Content-Type: application/json
 
-{
-  "name": "Food"
-}
-
-### Get category by id (user 1)
-GET {{baseUrl}}/api/categories/1
-X-User-Id: 1
-
-### Get the same category as user 2 (expect 404)
-GET {{baseUrl}}/api/categories/1
-X-User-Id: 2
-
-### Update category
-PUT {{baseUrl}}/api/categories/1
-X-User-Id: 1
-Content-Type: application/json
-
-{
-  "name": "Groceries"
-}
-
-### Delete category
-DELETE {{baseUrl}}/api/categories/1
-X-User-Id: 1
+{ "name": "Food" }
 
 ### Duplicate name (expect 409)
 POST {{baseUrl}}/api/categories
-X-User-Id: 1
+Authorization: Bearer {{token1}}
 Content-Type: application/json
 
 { "name": "Food" }
 
 ### Empty name (expect 400)
 POST {{baseUrl}}/api/categories
-X-User-Id: 1
+Authorization: Bearer {{token1}}
 Content-Type: application/json
 
 { "name": "" }
 
-### Missing user header (expect 401)
+### Missing token (expect 401)
 GET {{baseUrl}}/api/categories
+
+### Get category by id (user 1)
+GET {{baseUrl}}/api/categories/1
+Authorization: Bearer {{token1}}
+
+### Get the same category as user 2 (expect 404)
+GET {{baseUrl}}/api/categories/1
+Authorization: Bearer {{token2}}
+
+### Create a second category (user 1)
+POST {{baseUrl}}/api/categories
+Authorization: Bearer {{token1}}
+Content-Type: application/json
+
+{ "name": "Travel" }
+
+### Rename to an existing name (expect 409)
+PUT {{baseUrl}}/api/categories/2
+Authorization: Bearer {{token1}}
+Content-Type: application/json
+
+{ "name": "Food" }
+
+### Update category (expect 204)
+PUT {{baseUrl}}/api/categories/1
+Authorization: Bearer {{token1}}
+Content-Type: application/json
+
+{ "name": "Groceries" }
+
+### Delete category (expect 204, or 409 if it has expenses)
+DELETE {{baseUrl}}/api/categories/2
+Authorization: Bearer {{token1}}
